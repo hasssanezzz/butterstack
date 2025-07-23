@@ -1,0 +1,12 @@
+PUSH 3
+PUSH 4
+ADD
+PRINT ; this is a comment
+PUSH "Hello"
+PUSH "World"
+PUSH " "
+ROT
+ADD
+ADD
+PRINT
+HALT
