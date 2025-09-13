@@ -1,0 +1,38 @@
+;PUSH 3
+;PUSH 4
+;ADD
+;PRINT ; this is a comment
+;PUSH "Hello"
+;PUSH "World"
+;PUSH " "
+;ROT
+;ADD
+;ADD
+;PRINT
+;HALT
+
+;PUSH 11
+;PUSH 2
+;MOD
+;DUP
+;PRINT
+;JZ L1
+;PUSH "Odd number found!"
+;PRINT
+;HALT
+;L1:
+;PUSH "Even number found!"
+;PRINT
+;HALT
+
+PUSH 10
+PUSH 10
+ADD
+PUSH 22
+EQ
+JMP L1
+HALT
+L1:
+PUSH "Numbers are equal!"
+PRINT
+HALT

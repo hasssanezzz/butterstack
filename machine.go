@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -8,32 +9,54 @@ import (
 
 const (
 	OP_PUSH Operation = iota
-	OP_ADD
+	OP_POP            //
+	OP_DUP            //
+	OP_SWAP           //
+	OP_OVER           //
+	OP_ROT            //
+
+	OP_ADD //
 	OP_MINUS
+	OP_MOD
 	OP_MUL
+	OP_LT
+	OP_GT //
+	OP_LTE
+	OP_GTE
+	OP_NE
+	OP_EQ //
 
-	OP_DUP
-	OP_SWAP
-	OP_OVER
-	OP_ROT
+	OP_JMP //
+	OP_JZ  //
 
-	OP_JMP
-	OP_JZ
-	OP_PRINT
-	OP_HALT
+	OP_PRINT //
+	OP_HALT  //
 )
 
+var ErrTypeMismatch = fmt.Errorf("type mismatch q and q")
+var ErrStackUnderflow = fmt.Errorf("stack underflow")
+var ErrInvalidOperation = fmt.Errorf("invalid operation")
+
 type Operation int
-type ObjectType int
+type ObjectType uint8
+type Program []Instruction
+
+func (p Program) Display() {
+	for i, inst := range p {
+		fmt.Println(i, "->", operationToString(inst.Operation), inst.Operand.String())
+	}
+}
 
 type Instruction struct {
 	Operation Operation
 	Operand   Object
+	LineNum   int
 }
 
 type VM struct {
 	stack   []Object
-	program []Instruction
+	program Program
+	memory  []Object
 	sp      int
 	pc      int
 	halted  bool
@@ -43,6 +66,7 @@ func NewVM(program []Instruction) *VM {
 	vm := &VM{
 		program: program,
 		stack:   make([]Object, 1000),
+		memory:  make([]Object, 1000),
 		sp:      -1,
 		pc:      0,
 		halted:  false,
@@ -61,6 +85,42 @@ func (vm *VM) Run() error {
 			vm.halted = true
 		case OP_PUSH:
 			vm.push(instruction.Operand)
+		case OP_POP:
+			vm.pop()
+		case OP_EQ:
+			if err := hasErrors(vm.sizeCheck(2), vm.typeCheck(2)); err != nil {
+				return nil
+			}
+			a, b := vm.pop(), vm.pop()
+			val := uint8(0)
+			if bytes.Equal(a.Bytes, b.Bytes) {
+				val = 1
+			}
+			vm.push(Object{TYPE_BOOL, []byte{val}})
+		case OP_GT:
+			if err := hasErrors(vm.sizeCheck(2), vm.typeCheck(2)); err != nil {
+				return err
+			}
+			a, b := vm.pop(), vm.pop()
+			val := uint8(1)
+			ok, err := a.GreaterThan(b)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				val = 0
+			}
+			vm.push(Object{TYPE_BOOL, []byte{val}})
+		case OP_MOD:
+			if err := hasErrors(vm.sizeCheck(2), vm.typeCheck(2)); err != nil {
+				return err
+			}
+			a, b := vm.pop(), vm.pop()
+			obj, err := b.Mod(a)
+			if err != nil {
+				return err
+			}
+			vm.push(obj)
 		case OP_ADD:
 			if err := vm.add(); err != nil {
 				return err
@@ -69,8 +129,7 @@ func (vm *VM) Run() error {
 			if vm.sp < 0 {
 				return fmt.Errorf("stack underflow on DUP")
 			}
-			vm.sp++
-			vm.stack[vm.sp] = vm.stack[vm.sp-1]
+			vm.push(vm.Top())
 		case OP_OVER:
 			if vm.sp < 1 {
 				return fmt.Errorf("stack underflow on OVER")
@@ -88,6 +147,16 @@ func (vm *VM) Run() error {
 			}
 			vm.stack[vm.sp], vm.stack[vm.sp-1] = vm.stack[vm.sp-1], vm.stack[vm.sp]
 		case OP_JMP:
+			if err := vm.sizeCheck(1); err != nil {
+				return err
+			}
+			ok, err := vm.pop().AsBool()
+			if err != nil {
+				return err
+			}
+			if !ok {
+				continue
+			}
 			toPc, err := instruction.Operand.AsInt32()
 			if err != nil {
 				return err
@@ -100,6 +169,7 @@ func (vm *VM) Run() error {
 		case OP_PRINT:
 			fmt.Println(vm.pop().String())
 		default:
+			println(operationToString(instruction.Operation))
 			return fmt.Errorf("unknown opcode: %q", instruction.Operation)
 		}
 	}
@@ -129,6 +199,46 @@ func (vm *VM) jump(n int) error {
 	return nil
 }
 
+// sizeCheck checks if stack has at least n objects
+func (vm *VM) sizeCheck(n int) error {
+	if vm.sp+1 >= n {
+		return nil
+	}
+	return ErrStackUnderflow
+}
+
+// typeCheck checks if the last n objects on the stack are of the same type
+func (vm *VM) typeCheck(n int) error {
+	if err := vm.sizeCheck(n); err != nil {
+		return err // stack underflow
+	}
+
+	top := vm.Top()
+	for i := 1; i < n; i++ {
+		if vm.stack[vm.sp-i].Type != top.Type {
+			return ErrTypeMismatch
+		}
+	}
+	return nil
+}
+
+func (vm *VM) equal(n int) error {
+	if err := hasErrors(vm.sizeCheck(n), vm.typeCheck(n)); err != nil {
+		return err
+	}
+
+	top := vm.pop()
+	for range n {
+		if !bytes.Equal(top.Bytes, vm.pop().Bytes) {
+			vm.push(Object{Type: TYPE_BOOL, Bytes: []byte{0}})
+			return nil
+		}
+	}
+
+	vm.push(Object{TYPE_BOOL, []byte{1}})
+	return nil
+}
+
 func (vm *VM) jz(instruction *Instruction) error {
 	if vm.sp < 0 {
 		return fmt.Errorf("stack underflow on JZ")
@@ -137,7 +247,7 @@ func (vm *VM) jz(instruction *Instruction) error {
 	// parse the address
 	address, err := instruction.Operand.AsInt32()
 	if err != nil {
-		instruction.Operand.AsInt32()
+		return err
 	}
 
 	// validate the address
@@ -148,7 +258,7 @@ func (vm *VM) jz(instruction *Instruction) error {
 	// parse the top value
 	val, err := vm.pop().AsInt32()
 	if err != nil {
-		return nil
+		return err
 	}
 
 	// check if the top value is zero
@@ -177,7 +287,7 @@ func (vm *VM) pop() Object {
 
 func (vm *VM) add() error {
 	if vm.sp < 1 {
-		return fmt.Errorf("stack underflow on JZ")
+		return fmt.Errorf("stack underflow on ADD")
 	}
 
 	a, b := vm.pop(), vm.pop()
@@ -205,7 +315,7 @@ func (vm *VM) add() error {
 		binary.LittleEndian.PutUint32(buf, uint32(sum))
 
 		result.Bytes = buf
-	case TYPE_FLOAT46:
+	case TYPE_FLOAT64:
 		af, err := a.AsFloat64()
 		if err != nil {
 			return fmt.Errorf("ADD: left operand: %v", err)

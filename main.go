@@ -1,29 +1,30 @@
 package main
 
+import (
+	"os"
+	"strings"
+)
+
 func main() {
-	vm := NewVM([]Instruction{
-		Instruction{OP_PUSH, Object{TYPE_INT32, intToBytes(10)}},
-		Instruction{OP_PUSH, Object{TYPE_INT32, intToBytes(5)}},
-		Instruction{OP_ADD, Object{}},
-		Instruction{OP_PRINT, Object{}},
-
-		Instruction{OP_PUSH, Object{TYPE_STRING, []byte("Hello")}},
-		Instruction{OP_PUSH, Object{TYPE_STRING, []byte("World")}},
-		Instruction{OP_PUSH, Object{TYPE_STRING, []byte(" ")}},
-
-		Instruction{OP_ROT, Object{}},
-		Instruction{OP_ADD, Object{}},
-		Instruction{OP_ADD, Object{}},
-		Instruction{OP_PRINT, Object{}},
-
-		Instruction{OP_HALT, Object{}},
-	})
-
-	err := vm.Run()
+	if len(os.Args) != 2 {
+		panic("please provide file path")
+	}
+	data, err := os.ReadFile(os.Args[1])
 	if err != nil {
 		panic(err)
 	}
+	lines := strings.Split(string(data), "\n")
 
-	// fmt.Println(vm.stack[:10])
-	// vm.debugPrint()
+	program, err := parseProgram(lines)
+	if err != nil {
+		println("parsing error:")
+		panic(err)
+	}
+
+	program.Display()
+	println("========= Running the program ===========")
+	vm := NewVM(program)
+	if err := vm.Run(); err != nil {
+		panic(err)
+	}
 }
