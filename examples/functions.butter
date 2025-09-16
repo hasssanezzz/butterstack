@@ -1,0 +1,32 @@
+; main
+PUSH "OLD VALUE"
+PUSH "!"
+PUSH "World"
+PUSH "Hello"
+PUSH 4
+CALL debug
+HALT
+
+debug: ; Pops the last n elements and prints them
+    STORE "end"
+    PUSH 0
+    STORE "i"
+
+    loop:
+        PRINT
+
+        ; increment
+        LOAD "i"
+        PUSH 1
+        ADD
+        STORE "i"
+
+        ; check if loop is done
+        LOAD "i"
+        LOAD "end"
+        EQ
+        JMP end
+        GOTO loop
+
+    end:
+        RET

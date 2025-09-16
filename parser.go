@@ -31,7 +31,12 @@ var operationMap = map[string]Operation{
 	"EQ":    OP_EQ,
 	"JMP":   OP_JMP,
 	"JZ":    OP_JZ,
+	"LOAD":  OP_LOAD,
+	"STORE": OP_STORE,
 	"PRINT": OP_PRINT,
+	"CALL":  OP_CALL,
+	"GOTO":  OP_GOTO,
+	"RET":   OP_RET,
 	"HALT":  OP_HALT,
 }
 
@@ -89,6 +94,10 @@ func tokenizeLine(line NumberedLine, labels map[string]int) (Operation, Object, 
 	if len(parts) == 1 {
 		return stringToOperation(parts[0]), Object{}, nil
 	} else if len(parts) == 2 {
+		if _, ok := operationMap[parts[0]]; !ok {
+			return -1, Object{}, fmt.Errorf("line %d: unkown operation %q", line.number, parts[0])
+		}
+
 		command := stringToOperation(parts[0])
 		operand := parts[1]
 
