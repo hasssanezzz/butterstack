@@ -1,16 +1,9 @@
-// parser.go
-package main
+package butter
 
-import (
-	"encoding/binary"
-	"fmt"
-	"math"
-	"strconv"
-	"strings"
-	"unicode"
-	"unicode/utf8"
-)
+// This is the old bytecode parser
+// commented out temporarly
 
+/*
 // operationMap maps string representations to Operation enum values.
 var operationMap = map[string]Operation{
 	"PUSH":  OP_PUSH,
@@ -82,7 +75,7 @@ func parseProgram(lines []string) (Program, error) {
 		if err != nil {
 			return nil, err
 		}
-		program = append(program, Instruction{operation, object, line.number})
+		program = append(program, Instruction{operation, object, line.number, ""})
 	}
 
 	return program, nil
@@ -94,6 +87,8 @@ func tokenizeLine(line NumberedLine, labels map[string]int) (Operation, Object, 
 	if len(parts) == 1 {
 		return stringToOperation(parts[0]), Object{}, nil
 	} else if len(parts) == 2 {
+		parts[0] = strings.ToUpper(parts[0])
+
 		if _, ok := operationMap[parts[0]]; !ok {
 			return -1, Object{}, fmt.Errorf("line %d: unkown operation %q", line.number, parts[0])
 		}
@@ -101,14 +96,14 @@ func tokenizeLine(line NumberedLine, labels map[string]int) (Operation, Object, 
 		command := stringToOperation(parts[0])
 		operand := parts[1]
 
-		if unicode.IsDigit(rune(operand[0])) {
+		if unicode.IsDigit(rune(operand[0])) || operand[0] == '-' || operand[0] == '.' {
 			res, err := parseNumber(operand)
 			if err != nil {
 				return -1, Object{}, fmt.Errorf("failed to parse number at line %d: %w", line.number, err)
 			}
 
 			if n, ok := res.(int); ok {
-				return command, Object{TYPE_INT32, []byte{
+				return command, Object{TypeInt64, []byte{
 					byte(n),
 					byte(n >> 8),
 					byte(n >> 16),
@@ -117,7 +112,7 @@ func tokenizeLine(line NumberedLine, labels map[string]int) (Operation, Object, 
 			}
 
 			if n, ok := res.(float64); ok {
-				return command, Object{TYPE_FLOAT64, binary.LittleEndian.AppendUint64(nil, math.Float64bits(n))}, nil
+				return command, Object{TypeFloat64, binary.LittleEndian.AppendUint64(nil, math.Float64bits(n))}, nil
 			}
 
 			return -1, Object{}, fmt.Errorf("failed to parse number %q at line %d", line, line.number)
@@ -128,17 +123,12 @@ func tokenizeLine(line NumberedLine, labels map[string]int) (Operation, Object, 
 			if err != nil {
 				panic(err)
 			}
-			return command, Object{TYPE_STRING, []byte(str)}, nil
+			return command, Object{TypeString, []byte(str)}, nil
 		}
 
 		// if operand is not a number and not a string, then it must be a label
 		if n, ok := labels[operand]; ok {
-			return command, Object{TYPE_INT32, []byte{
-				byte(n),
-				byte(n >> 8),
-				byte(n >> 16),
-				byte(n >> 24),
-			}}, nil
+			return command, NewInt64Object(int64(n)), nil
 		}
 
 		return -1, Object{}, fmt.Errorf("unknown label %q at line %d", operand, line.number)
@@ -253,3 +243,4 @@ func parseString(str string) (string, error) {
 
 	return string(result), nil
 }
+*/
