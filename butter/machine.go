@@ -2,6 +2,8 @@ package butter
 
 import (
 	"fmt"
+	"io"
+	"os"
 )
 
 type Operation int
@@ -32,6 +34,7 @@ type CallFrame struct {
 }
 
 type VM struct {
+	writer    io.Writer
 	stack     []Object
 	program   Program
 	varTable  map[string]Object
@@ -42,7 +45,15 @@ type VM struct {
 	debug     bool
 }
 
-func NewVM(program []Instruction) *VM {
+func RunProgram(p Program) error {
+	return RunProgramWithWriter(p, os.Stdout)
+}
+
+func RunProgramWithWriter(program Program, w io.Writer) error {
+	return NewVM(program).Run(w)
+}
+
+func NewVM(program Program) *VM {
 	stack := [1000]Object{}
 
 	vm := &VM{
@@ -64,10 +75,10 @@ func (vm *VM) DisplayStack() {
 		obj := vm.stack[i]
 		fmt.Printf("[%s]", obj.String())
 	}
-	println()
+	fmt.Println()
 }
 
-func (vm *VM) Run(debug ...bool) error {
+func (vm *VM) Run(w io.Writer, debug ...bool) error {
 	if len(debug) > 0 && debug[0] {
 		vm.debug = true
 	}
@@ -214,8 +225,8 @@ func (vm *VM) Run(debug ...bool) error {
 			}
 
 		case OP_DUP:
-			if vm.sp < 0 {
-				return fmt.Errorf("stack underflow on DUP")
+			if err := vm.validate(1); err != nil {
+				return err
 			}
 			vm.push(vm.Top())
 
@@ -253,6 +264,10 @@ func (vm *VM) Run(debug ...bool) error {
 			vm.jz(&instruction)
 
 		case OP_STORE:
+			if err := vm.validate(1); err != nil {
+				return err
+			}
+
 			val := vm.pop()
 			name := instruction.Operand.AsString()
 
@@ -296,7 +311,10 @@ func (vm *VM) Run(debug ...bool) error {
 			vm.pc = frame.returnAddr
 
 		case OP_PRINT:
-			fmt.Println(vm.pop().String())
+			if err := vm.validate(1); err != nil {
+				return err
+			}
+			w.Write([]byte(vm.pop().String()))
 
 		default:
 			return fmt.Errorf("line %d: unknown opcode: %q", instruction.LineNum, instruction.Operation)

@@ -19,7 +19,7 @@ func main() {
 	}
 
 	start := time.Now()
-	if err := butter.NewVM(p).Run(); err != nil {
+	if err := butter.RunProgram(p); err != nil {
 		panic(err)
 	}
 	fmt.Printf("took %dms\n", time.Since(start).Milliseconds())
