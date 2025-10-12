@@ -194,9 +194,6 @@ func (c *Compiler) compileList(node parser.List) {
 		opName := firstElem.Value
 		// Dispatch to specific handler functions
 		switch opName {
-		case "define":
-			c.compileDefine(node)
-			return
 		case "set":
 			c.compileSet(node)
 			return
@@ -226,22 +223,6 @@ func (c *Compiler) compileList(node parser.List) {
 }
 
 // --- Special Form Compilers ---
-
-func (c *Compiler) compileDefine(node parser.List) {
-	if len(node.Elements) != 3 {
-		c.addError(&CompilerError{Pos: node.Pos, Node: node, Msg: "'define' requires 2 arguments (name, value)"})
-		return
-	}
-	c.walk(node.Elements[2]) // Evaluate value
-
-	varNameNode, ok := node.Elements[1].(parser.SymbolAtom)
-	if !ok {
-		c.addError(&CompilerError{Pos: node.Elements[1].Position(), Node: node.Elements[1], Msg: "'define' first argument must be a symbol"})
-		return
-	}
-
-	c.emit(OP_STORE, NewStringObject(varNameNode.Value), node.Pos, node)
-}
 
 func (c *Compiler) compileSet(node parser.List) {
 	if len(node.Elements) != 3 {

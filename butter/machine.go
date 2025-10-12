@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-type Operation int
+type Operation uint8
 type ObjectType int
 type Program []Instruction
 
